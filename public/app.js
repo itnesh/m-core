@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=47';
+import { CONFIG } from './config.js?v=48';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -1229,15 +1229,22 @@ $('#btnEvalClose').onclick = closeEval;
 /* CATS-Ansicht: PIPs einzeln + Summe PrePIPs (ohne PIP), pro Monat */
 function renderCats() {
   const m = $('#catsMonth').value; if (!m) return;
-  const [y, mo] = m.split('-').map(Number);
+  const [y, mo] = m.split('-').map(Number), last = new Date(y, mo, 0).getDate();
   const es = evalEntries(m + '-01', isoOf(new Date(y, mo, 0)));
-  const pips = new Map(); let pre = 0;
-  es.forEach(e => { if (e.pip) pips.set(e.pip, (pips.get(e.pip) || 0) + e.min); else if (e.pre) pre += e.min; });
-  const q = min => (Math.round(min / 15) / 4).toFixed(2);
-  const rows = [...pips.entries()].sort((a, b) => a[0].localeCompare(b[0], 'de', { numeric: true }));
-  $('#catsTbl').innerHTML = rows.length || pre ? `<table class="evt cats-t"><thead><tr><th>PIP</th><th>Stunden</th></tr></thead><tbody>
-    ${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td><button class="cats-v" data-v="${q(v)}">${q(v)}</button></td></tr>`).join('')}
-    </tbody><tfoot><tr><td>Summe alle PrePIPs (ohne PIP)</td><td><button class="cats-v" data-v="${q(pre)}">${q(pre)}</button></td></tr></tfoot></table>`
+  const rows = new Map(), PRE = 'Summe alle PrePIPs (ohne PIP)';
+  es.forEach(e => { const k = e.pip || (e.pre ? PRE : ''); if (!k) return;
+    const r = rows.get(k) || rows.set(k, {}).get(k); r[e.date] = (r[e.date] || 0) + e.min; });
+  const q = min => Math.round(min / 15) / 4, f = h => h.toFixed(2);
+  const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  const days = [...Array(last)].map((_, i) => { const d = new Date(y, mo - 1, i + 1); return { iso: isoOf(d), we: d.getDay() % 6 === 0, lab: DOW[d.getDay()] + '<br>' + (i + 1) }; })
+    .filter(d => !d.we || [...rows.values()].some(r => r[d.iso]));
+  const keys = [...rows.keys()].filter(k => k !== PRE).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+  if (rows.has(PRE)) keys.push(PRE);
+  const cell = h => h ? `<button class="cats-v" data-v="${f(h)}">${f(h)}</button>` : '';
+  $('#catsTbl').innerHTML = keys.length ? `<table class="evt cats-t"><thead><tr><th>PIP</th>${days.map(d => `<th class="${d.we ? 'we' : ''}">${d.lab}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+    ${keys.map(k => { const r = rows.get(k); const hs = days.map(d => q(r[d.iso] || 0)); const tot = hs.reduce((a, b) => a + b, 0);
+      return `<tr class="${k === PRE ? 'pre' : ''}"><td>${esc(k)}</td>${hs.map((h, i) => `<td class="${days[i].we ? 'we' : ''}">${cell(h)}</td>`).join('')}<td><b>${f(tot)}</b></td></tr>`; }).join('')}
+    </tbody></table>`
     : '<div class="muted" style="padding:20px">Keine PIP/PrePIP-Zeiten in diesem Monat.</div>';
 }
 $('#btnCats').onclick = () => {
