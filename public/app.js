@@ -1,20 +1,21 @@
-import { CONFIG } from './config.js?v=40';
+import { CONFIG } from './config.js?v=41';
 
 /* ================= Konstanten ================= */
-const STATUSES = ['Ideas', 'Queued', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
+const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
 const SI = p => `<svg class="sico" viewBox="0 0 24 24">${p}</svg>`;
 const ST_ICON = {
   'Ideas': SI('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
   'Queued': SI('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  'Planned': SI('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   'In Motion': SI('<path d="M7 5l11 7-11 7z" fill="currentColor"/>'),
   'Frozen': SI('<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2"/>'),
   'Delivered': SI('<path d="M4 12l5 5L20 6"/>'),
   'Dropped': SI('<path d="M6 6l12 12M18 6 6 18"/>'),
 };
-const STATUS_COLOR = { 'Ideas': '#9c7fd6', 'Queued': '#7b52c9', 'In Motion': '#FF6600', 'Delivered': '#5fa832', 'Frozen': '#e0605a', 'Dropped': '#c0392b' };
-const STATUS_TINT = { 'Ideas': 7, 'Queued': 7, 'In Motion': 0, 'Delivered': 8, 'Frozen': 7, 'Dropped': 8 };
-const STATUS_ORDER = { 'In Motion': 1, 'Queued': 2, 'Frozen': 3, 'Ideas': 4, 'Delivered': 5, 'Dropped': 6 };
-const DEFAULT_FILTER = ['Queued', 'In Motion', 'Frozen'];
+const STATUS_COLOR = { 'Ideas': '#9c7fd6', 'Queued': '#7b52c9', 'Planned': '#3b9be0', 'In Motion': '#FF6600', 'Delivered': '#5fa832', 'Frozen': '#e0605a', 'Dropped': '#c0392b' };
+const STATUS_TINT = { 'Ideas': 7, 'Queued': 7, 'Planned': 8, 'In Motion': 0, 'Delivered': 8, 'Frozen': 7, 'Dropped': 8 };
+const STATUS_ORDER = { 'In Motion': 1, 'Queued': 2, 'Planned': 3, 'Frozen': 4, 'Ideas': 5, 'Delivered': 6, 'Dropped': 7 };
+const DEFAULT_FILTER = ['Queued', 'Planned', 'In Motion', 'Frozen'];
 const PRIO = { 1: { n: 'High', c: '#B76E79' }, 2: { n: 'Medium', c: '#C7A76C' }, 3: { n: 'Low', c: '#7E9CB2' } };
 const LINK_TYPES = ['Jira PrePIP', 'Jira PIP', 'Octane', 'Onenote', 'Sharepoint', 'SNOW', 'Teams', 'Wiki', 'Claude', 'Others'];
 const LINK_DETECT = [
@@ -133,7 +134,7 @@ function localStore() {
 let store;
 const S = {
   tasks: [], todos: [],
-  filter: new Set(loadPref('filter', DEFAULT_FILTER)),
+  filter: (() => { const f = new Set(loadPref('filter', DEFAULT_FILTER)); if (!loadPref('planMig', false)) { if (f.has('Queued')) f.add('Planned'); savePref('filter', [...f]); savePref('planMig', true); } return f; })(),
   q: '',
   openId: null,
   editMsgId: null,
@@ -786,7 +787,16 @@ function rhythmText(r) {
   return '';
 }
 // erzeugt fällige Instanzen; Task-ID ist deterministisch -> keine Duplikate über Tabs/Geräte
+// Planned -> Queued sobald Iteration begonnen hat
+function runPlanned() {
+  if (!S.tasks) return; const t = todayIso();
+  S.tasks.filter(x => x.status === 'Planned' && x.pi && x.iter).forEach(x => {
+    const it = (piOf(x.pi)?.iters || []).find(i => +i.n === +x.iter);
+    if (it?.from && it.from <= t) { upd(x.id, { status: 'Queued', updatedAt: Date.now() }); toast(`📅 Iteration ${x.iter} gestartet: ${x.title} → Queued`); }
+  });
+}
 function runRecurring() {
+  runPlanned();
   const today = todayIso();
   if (!$('#recModal').classList.contains('hidden')) return;
   S.recs.filter(r => r.active !== false && r.next && r.title).forEach(r => {
@@ -1397,7 +1407,7 @@ $('#importFile').onchange = async e => {
   let recInit = false;
   S.tday = todayIso();
   store.sub('timedays', ds => { S.days = Object.fromEntries(ds.map(d => [d.id, d])); renderTime(); renderList(); if (S.openId) renderPIBox(task(S.openId) || {}); if (!$('#evalModal').classList.contains('hidden')) renderEval(); });
-  store.sub('settings', ss => { const p = ss.find(s => s.id === 'pi'); if (p) { const { id, ...c } = p; S.piCfg = c; } renderPIFilter(); renderList(); if (S.openId) renderDrawer(); if (!$('#piModal').classList.contains('hidden')) renderPIModal(); });
+  store.sub('settings', ss => { const p = ss.find(s => s.id === 'pi'); if (p) { const { id, ...c } = p; S.piCfg = c; } clearTimeout(S.plT); S.plT = setTimeout(runPlanned, 2000); renderPIFilter(); renderList(); if (S.openId) renderDrawer(); if (!$('#piModal').classList.contains('hidden')) renderPIModal(); });
   store.sub('prepipmap', ms => { S.pmap = Object.fromEntries(ms.map(m => [m.id, m])); });
   setInterval(() => { const t = todayIso(); if (S.lastToday && S.lastToday !== t && S.tday === S.lastToday) { S.tday = t; renderTime(); } S.lastToday = t; }, 60000);
   store.sub('recurring', rs => { S.recs = rs; renderRecs(); if (!recInit) { recInit = true; setTimeout(runRecurring, 1500); } });
