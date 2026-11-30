@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=44';
+import { CONFIG } from './config.js?v=45';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
