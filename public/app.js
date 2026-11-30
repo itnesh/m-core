@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=39';
+import { CONFIG } from './config.js?v=40';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -234,6 +234,7 @@ function visibleTasks() {
       ...(t.persons || []).flatMap(p => [p.name, p.role]),
       ...waitsOf(t).map(w => w.reason)].some(v => (v || '').toLowerCase().includes(q)))
     .sort((a, b) =>
+      (S.fPI && S.fPI !== '__none' ? (+a.iter || 99) - (+b.iter || 99) : 0) ||
       (!a.deadline - !b.deadline) ||
       (a.deadline || '').localeCompare(b.deadline || '') ||
       (STATUS_ORDER[a.status] || 99) - (STATUS_ORDER[b.status] || 99) ||
@@ -1231,9 +1232,8 @@ const piOf = name => piCfg().list.find(p => p.name === name);
 const fmtDM = iso => iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' : '';
 function iterState(it) { const t = todayIso(); return it.from <= t && t <= it.to ? 'cur' : ''; }
 function nextIter(pi) { const t = todayIso(); return (pi?.iters || []).find(i => i.from > t)?.n; }
-function iterLabel(pi, n, withDates = true) {
-  const it = (pi?.iters || []).find(i => +i.n === +n); if (!it) return n ? 'Iteration ' + n : '';
-  return it.label + (withDates && it.from ? ` (${fmtDM(it.from)} - ${fmtDM(it.to)})` : '');
+function iterLabel(pi, n) {
+  return n ? String(n) : '';
 }
 function currentPI() { const t = todayIso(); return piCfg().list.find(p => p.iters.some(i => i.from <= t && t <= i.to)) || piCfg().list[0]; }
 // gebuchte Zeit pro Task (alle Tage)
