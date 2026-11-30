@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=41';
+import { CONFIG } from './config.js?v=42';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -16,6 +16,9 @@ const STATUS_COLOR = { 'Ideas': '#9c7fd6', 'Queued': '#7b52c9', 'Planned': '#3b9
 const STATUS_TINT = { 'Ideas': 7, 'Queued': 7, 'Planned': 8, 'In Motion': 0, 'Delivered': 8, 'Frozen': 7, 'Dropped': 8 };
 const STATUS_ORDER = { 'In Motion': 1, 'Queued': 2, 'Planned': 3, 'Frozen': 4, 'Ideas': 5, 'Delivered': 6, 'Dropped': 7 };
 const DEFAULT_FILTER = ['Queued', 'Planned', 'In Motion', 'Frozen'];
+const REL_INV = { next: 'prev', prev: 'next', ref: 'ref' };
+const REL_TXT = { next: 'Nachfolger', prev: 'Vorgänger', ref: 'Bezug' };
+const REL_IC = { next: '→', prev: '←', ref: '↔' };
 const PRIO = { 1: { n: 'High', c: '#B76E79' }, 2: { n: 'Medium', c: '#C7A76C' }, 3: { n: 'Low', c: '#7E9CB2' } };
 const LINK_TYPES = ['Jira PrePIP', 'Jira PIP', 'Octane', 'Onenote', 'Sharepoint', 'SNOW', 'Teams', 'Wiki', 'Claude', 'Others'];
 const LINK_DETECT = [
@@ -258,7 +261,7 @@ function renderList() {
     <article class="task" data-id="${t.id}" style="--tc:${STATUS_COLOR[t.status] || '#fff'};--tp:${STATUS_TINT[t.status] ?? 0}%">
       <div class="bar" style="--pc:${p.c}" data-act="prio" title="Prio: ${p.n}"></div>
       <div class="main">
-        <div class="ttl ${t.title ? '' : 'empty-ttl'}"><button class="fav ${t.fav ? 'on' : ''}" data-act="fav" title="${t.fav ? 'Favorit entfernen' : 'Als Favorit markieren'}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>${t.recurNew ? '<span class="recnew" title="Neu aus Recurring">!</span>' : ''}${t.recId ? '<span class="recicon" title="Recurring">↻</span>' : ''}${esc(t.title || 'Ohne Titel')}${piBadge(t)}</div>
+        <div class="ttl ${t.title ? '' : 'empty-ttl'}"><button class="fav ${t.fav ? 'on' : ''}" data-act="fav" title="${t.fav ? 'Favorit entfernen' : 'Als Favorit markieren'}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>${t.recurNew ? '<span class="recnew" title="Neu aus Recurring">!</span>' : ''}${t.recId ? '<span class="recicon" title="Recurring">↻</span>' : ''}${esc(t.title || 'Ohne Titel')}${piBadge(t)}${relBadge(t)}</div>
         ${personHits(t)}${t.status === 'Frozen' && waitsOf(t).length ? `<div class="desc waitline">⏸ ${esc(waitText(t))}</div>`
           : t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}
       </div>
@@ -399,7 +402,7 @@ function renderDrawer(full = false) {
   $$('#fPrio button').forEach(b => b.classList.toggle('on', +b.dataset.v === +t.prio));
   $$('#fProg button').forEach(b => b.classList.toggle('fill', +b.dataset.v <= (+t.progress || 0) && +t.progress > 0));
   $('#fProgVal').textContent = `${+t.progress || 0}%`;
-  renderPersons(t); renderLinks(t); renderChat(t);
+  renderPersons(t); renderLinks(t); renderChat(t); renderRels(t);
 }
 
 // Felder: Autosave
@@ -1413,3 +1416,52 @@ $('#importFile').onchange = async e => {
   store.sub('recurring', rs => { S.recs = rs; renderRecs(); if (!recInit) { recInit = true; setTimeout(runRecurring, 1500); } });
   setInterval(runRecurring, 30 * 60 * 1000);
 })();
+
+
+/* ===== v42: Verknüpfte Tasks (beidseitig) ===== */
+function relsOf(t) { return (t?.rel || []).filter(r => task(r.id)); }
+function relSet(aId, bId, kind) {
+  const a = task(aId), b = task(bId); if (!a || !b || aId === bId) return;
+  upd(aId, { rel: [...(a.rel || []).filter(r => r.id !== bId), { id: bId, kind }] });
+  upd(bId, { rel: [...(b.rel || []).filter(r => r.id !== aId), { id: aId, kind: REL_INV[kind] }] });
+}
+function relDel(aId, bId) {
+  const a = task(aId), b = task(bId);
+  if (a) upd(aId, { rel: (a.rel || []).filter(r => r.id !== bId) });
+  if (b) upd(bId, { rel: (b.rel || []).filter(r => r.id !== aId) });
+}
+function renderRels(t) {
+  const ord = { prev: 1, next: 2, ref: 3 };
+  $('#rels').innerHTML = relsOf(t).sort((x, y) => ord[x.kind] - ord[y.kind]).map(r => { const o = task(r.id);
+    return `<div class="rel" data-id="${r.id}"><span class="rk rk-${r.kind}">${REL_IC[r.kind]} ${REL_TXT[r.kind]}</span>
+      <button class="rel-open" data-act="open" title="Öffnen">${esc(o.title || 'Ohne Titel')}</button>
+      <span class="rst" style="--c:${STATUS_COLOR[o.status]}">${esc(o.status)}</span>
+      <button class="rel-x" data-act="del" title="Verknüpfung entfernen">✕</button></div>`; }).join('');
+}
+function relBadge(t) {
+  const rs = relsOf(t); if (!rs.length) return '';
+  const tip = rs.map(r => REL_TXT[r.kind] + ': ' + (task(r.id).title || '')).join('\n');
+  const c = k => rs.filter(r => r.kind === k).length;
+  return `<span class="relb" title="${esc(tip)}">${['prev', 'next', 'ref'].filter(c).map(k => REL_IC[k] + (c(k) > 1 ? c(k) : '')).join(' ')}</span>`;
+}
+$('#rels').onclick = e => { const b = e.target.closest('button'); if (!b) return; const id = b.closest('.rel').dataset.id;
+  if (b.dataset.act === 'open') openTask(id); else relDel(S.openId, id); };
+function renderRelSug() {
+  const q = $('#relQ').value.trim().toLowerCase(), t = task(S.openId); if (!t) return;
+  const have = new Set(relsOf(t).map(r => r.id));
+  const hits = q ? S.tasks.filter(x => x.id !== t.id && !have.has(x.id) && (x.title || '').toLowerCase().includes(q))
+    .sort((a, b) => (STATUS_ORDER[a.status] || 99) - (STATUS_ORDER[b.status] || 99) || (a.title || '').localeCompare(b.title || '')).slice(0, 8) : [];
+  $('#relSug').innerHTML = hits.map((x, i) => `<button data-id="${x.id}" class="${i === 0 ? 'act' : ''}">${esc(x.title || 'Ohne Titel')}<span class="rst" style="--c:${STATUS_COLOR[x.status]}">${esc(x.status)}</span></button>`).join('')
+    || (q ? '<div class="muted rel-none">Kein Task gefunden</div>' : '');
+  $('#relSug').classList.toggle('hidden', !q);
+}
+function relPick(id) { relSet(S.openId, id, $('#relKind').value); $('#relQ').value = ''; renderRelSug(); }
+$('#relQ').addEventListener('input', renderRelSug);
+$('#relQ').addEventListener('keydown', e => {
+  const bs = [...$$('#relSug button')], i = bs.findIndex(b => b.classList.contains('act'));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!bs.length) return; bs[i]?.classList.remove('act'); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].classList.add('act'); }
+  else if (e.key === 'Enter') { e.preventDefault(); const b = bs[i] || bs[0]; if (b) relPick(b.dataset.id); }
+  else if (e.key === 'Escape') { e.stopPropagation(); $('#relQ').value = ''; renderRelSug(); }
+});
+$('#relSug').addEventListener('mousedown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); relPick(b.dataset.id); } });
+$('#relQ').addEventListener('blur', () => setTimeout(() => $('#relSug').classList.add('hidden'), 150));

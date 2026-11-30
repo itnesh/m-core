@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
 </head>
 <body>
 
@@ -189,6 +189,13 @@
         <div id="waits" class="waits"></div>
         <button id="btnAddWait" class="link-btn">+ Eintrag</button>
       </div>
+
+      <label class="lbl">Verknüpfte Tasks</label>
+      <div id="rels" class="rels"></div>
+      <div class="rel-add">
+        <select id="relKind"><option value="next">Nachfolger</option><option value="prev">Vorgänger</option><option value="ref">Bezug</option></select>
+        <div class="rel-srch"><input id="relQ" placeholder="Task suchen…" autocomplete="off"><div id="relSug" class="rel-sug hidden"></div></div>
+      </div>
     </div>
 
     <!-- Links -->
@@ -285,6 +292,6 @@
 <div id="pop" class="pop hidden"></div>
 <div id="toast" class="toast hidden"></div>
 
-<script type="module" src="app.js?v=41"></script>
+<script type="module" src="app.js?v=42"></script>
 </body>
 </html>
