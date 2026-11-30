@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=48';
+import { CONFIG } from './config.js?v=49';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -1234,16 +1234,16 @@ function renderCats() {
   const rows = new Map(), PRE = 'Summe alle PrePIPs (ohne PIP)';
   es.forEach(e => { const k = e.pip || (e.pre ? PRE : ''); if (!k) return;
     const r = rows.get(k) || rows.set(k, {}).get(k); r[e.date] = (r[e.date] || 0) + e.min; });
-  const q = min => Math.round(min / 15) / 4, f = h => h.toFixed(2);
+  const q = min => Math.ceil(min / 60 - 1e-9), f = h => String(h);
   const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-  const days = [...Array(last)].map((_, i) => { const d = new Date(y, mo - 1, i + 1); return { iso: isoOf(d), we: d.getDay() % 6 === 0, lab: DOW[d.getDay()] + '<br>' + (i + 1) }; })
+  const days = [...Array(last)].map((_, i) => { const d = new Date(y, mo - 1, i + 1); return { iso: isoOf(d), we: d.getDay() % 6 === 0, kw: isoWeek(isoOf(d))[1], lab: DOW[d.getDay()] + '<br>' + (i + 1) }; })
     .filter(d => !d.we || [...rows.values()].some(r => r[d.iso]));
   const keys = [...rows.keys()].filter(k => k !== PRE).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
   if (rows.has(PRE)) keys.push(PRE);
   const cell = h => h ? `<button class="cats-v" data-v="${f(h)}">${f(h)}</button>` : '';
-  $('#catsTbl').innerHTML = keys.length ? `<table class="evt cats-t"><thead><tr><th>PIP</th>${days.map(d => `<th class="${d.we ? 'we' : ''}">${d.lab}</th>`).join('')}<th>Total</th></tr></thead><tbody>
+  $('#catsTbl').innerHTML = keys.length ? `<table class="evt cats-t"><thead><tr class="kw"><th></th>${days.reduce((a, d, i) => { const l = a[a.length - 1]; if (l && l.kw === d.kw) l.n++; else a.push({ kw: d.kw, n: 1 }); return a; }, []).map(w => `<th colspan="${w.n}" class="wk">KW ${w.kw}</th>`).join('')}<th></th></tr><tr><th>PIP</th>${days.map((d, i) => `<th class="${d.we ? 'we' : ''}${i && days[i - 1].kw !== d.kw ? ' ws' : ''}">${d.lab}</th>`).join('')}<th>Total</th></tr></thead><tbody>
     ${keys.map(k => { const r = rows.get(k); const hs = days.map(d => q(r[d.iso] || 0)); const tot = hs.reduce((a, b) => a + b, 0);
-      return `<tr class="${k === PRE ? 'pre' : ''}"><td>${esc(k)}</td>${hs.map((h, i) => `<td class="${days[i].we ? 'we' : ''}">${cell(h)}</td>`).join('')}<td><b>${f(tot)}</b></td></tr>`; }).join('')}
+      return `<tr><td>${esc(k)}</td>${hs.map((h, i) => `<td class="${days[i].we ? 'we' : ''}${i && days[i - 1].kw !== days[i].kw ? ' ws' : ''}">${cell(h)}</td>`).join('')}<td><b>${f(tot)}</b></td></tr>`; }).join('')}
     </tbody></table>`
     : '<div class="muted" style="padding:20px">Keine PIP/PrePIP-Zeiten in diesem Monat.</div>';
 }
