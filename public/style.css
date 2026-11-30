@@ -644,3 +644,26 @@ input.req{border-color:#f3b78f!important}
 .msg.archived{opacity:.55;border-left-color:#c9ced6;background:#f4f5f7}
 .msg.archived:hover{opacity:.9}
 .arch-l{color:#8a94a3;font-weight:700}
+
+/* v39 PI-Planung */
+.flt{height:32px;border:1px solid var(--line);border-radius:9px;padding:0 8px;background:#fff;font-size:13px;font-weight:600;outline:0}
+.flt:focus{border-color:var(--blue)}
+.board-head{gap:8px}
+.pi-box{margin-top:14px;padding:10px 12px 12px;border:1px solid var(--line2);border-radius:12px;background:#fafbfc}
+.pi-box .lbl{margin-top:0}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 90px;gap:8px}
+.sp-cmp{margin-top:10px}
+.spbar{height:8px;border-radius:999px;background:#e6e9ee;overflow:hidden}
+.spbar i{display:block;height:100%;background:var(--green)}
+.spbar.warn i{background:var(--amber)}.spbar.over i{background:var(--red)}
+.sp-txt{display:flex;align-items:center;gap:12px;margin-top:6px;font-size:12.5px}
+.sp-txt .sp-pct{margin-left:auto;font-size:14px}
+.ok{color:#4e8f2a}.warn{color:var(--amber)}.over{color:var(--red)}
+.pib{display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;background:#eef1f5;color:#5b6573;font-size:11px;font-weight:700;vertical-align:1px;white-space:nowrap}
+.pib.cur{background:#e3edf7;color:var(--navy)}
+.pi-set{padding:10px 20px 0}
+.pi-set .mini{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.pi-set input{width:60px;border:1px solid var(--line);border-radius:8px;padding:5px 8px;text-align:center}
+.pi-blk .rec-row .grow{flex:1}
+.it-row .it-n{width:48px;text-align:center}
+.it-row input:not(.it-n){min-width:0}

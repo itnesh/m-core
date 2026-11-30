@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=38';
+import { CONFIG } from './config.js?v=39';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -227,6 +227,7 @@ function visibleTasks() {
   return S.tasks
     .filter(t => { const F = activeFilter(); return !F.size || F.has(t.status); })
     .filter(t => !S.favOnly || t.fav)
+    .filter(piFilterOk)
     .filter(t => !q || [t.title, t.description,
       ...(t.urls || []).flatMap(u => [u.title, u.url, typeOf(u)]),
       ...(t.chats || []).flatMap(c => c.code ? [c.code.title, c.code.text] : [stripHtml(c.html)]),
@@ -255,7 +256,7 @@ function renderList() {
     <article class="task" data-id="${t.id}" style="--tc:${STATUS_COLOR[t.status] || '#fff'};--tp:${STATUS_TINT[t.status] ?? 0}%">
       <div class="bar" style="--pc:${p.c}" data-act="prio" title="Prio: ${p.n}"></div>
       <div class="main">
-        <div class="ttl ${t.title ? '' : 'empty-ttl'}"><button class="fav ${t.fav ? 'on' : ''}" data-act="fav" title="${t.fav ? 'Favorit entfernen' : 'Als Favorit markieren'}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>${t.recurNew ? '<span class="recnew" title="Neu aus Recurring">!</span>' : ''}${t.recId ? '<span class="recicon" title="Recurring">↻</span>' : ''}${esc(t.title || 'Ohne Titel')}</div>
+        <div class="ttl ${t.title ? '' : 'empty-ttl'}"><button class="fav ${t.fav ? 'on' : ''}" data-act="fav" title="${t.fav ? 'Favorit entfernen' : 'Als Favorit markieren'}"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></button>${t.recurNew ? '<span class="recnew" title="Neu aus Recurring">!</span>' : ''}${t.recId ? '<span class="recicon" title="Recurring">↻</span>' : ''}${esc(t.title || 'Ohne Titel')}${piBadge(t)}</div>
         ${personHits(t)}${t.status === 'Frozen' && waitsOf(t).length ? `<div class="desc waitline">⏸ ${esc(waitText(t))}</div>`
           : t.description ? `<div class="desc">${esc(t.description)}</div>` : ''}
       </div>
@@ -349,7 +350,7 @@ function closeTask() {
   $('#drawer').classList.add('hidden'); $('#drawerBg').classList.add('hidden');
 }
 $('#btnClose').onclick = closeTask;
-$('#drawerBg').onclick = () => { if (!$('#evalModal').classList.contains('hidden')) return closeEval(); if (!$('#recModal').classList.contains('hidden')) return closeRec(); closeTask(); };
+$('#drawerBg').onclick = () => { if (!$('#piModal').classList.contains('hidden')) return closePI(); if (!$('#evalModal').classList.contains('hidden')) return closeEval(); if (!$('#recModal').classList.contains('hidden')) return closeRec(); closeTask(); };
 $('#btnFav').onclick = () => { const t = task(S.openId); if (t) upd(t.id, { fav: !t.fav }); };
 S.favOnly = !!loadPref('favOnly', false);
 function renderFavSeg() { $$('#favSeg button').forEach(b => b.classList.toggle('on', (b.dataset.f === 'fav') === S.favOnly)); }
@@ -390,6 +391,7 @@ function renderDrawer(full = false) {
   setVal($('#fTitle'), t.title);
   setVal($('#fDesc'), t.description);
   setVal($('#fStatus'), t.status);
+  renderPIBox(t);
   setVal($('#fDeadline'), t.deadline);
   $('#btnClearDeadline').classList.toggle('hidden', !t.deadline);
   $$('#fPrio button').forEach(b => b.classList.toggle('on', +b.dataset.v === +t.prio));
@@ -1217,6 +1219,121 @@ $('#btnEvCsv').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = `m-core-zeit_${$('#evFrom').value}_${$('#evTo').value}.csv`; a.click();
 };
 
+
+/* ================= PI-Planung ================= */
+const PI_DEFAULT = { spHours: 9, list: [{ id: 'pi27q1w', name: 'PI_27Q1W', iters: [
+  { n: 1, label: 'Iteration 1', from: '2026-11-30', to: '2026-12-25' },
+  { n: 2, label: 'Iteration 2', from: '2026-12-28', to: '2027-01-22' },
+  { n: 3, label: 'Iteration 3', from: '2027-01-25', to: '2027-02-19' },
+  { n: 4, label: 'Iteration 4 - IP', from: '2027-02-22', to: '2027-03-05' }] }] };
+const piCfg = () => S.piCfg || PI_DEFAULT;
+const piOf = name => piCfg().list.find(p => p.name === name);
+const fmtDM = iso => iso ? iso.slice(8, 10) + '.' + iso.slice(5, 7) + '.' : '';
+function iterState(it) { const t = todayIso(); return it.from <= t && t <= it.to ? 'cur' : ''; }
+function nextIter(pi) { const t = todayIso(); return (pi?.iters || []).find(i => i.from > t)?.n; }
+function iterLabel(pi, n, withDates = true) {
+  const it = (pi?.iters || []).find(i => +i.n === +n); if (!it) return n ? 'Iteration ' + n : '';
+  return it.label + (withDates && it.from ? ` (${fmtDM(it.from)} - ${fmtDM(it.to)})` : '');
+}
+function currentPI() { const t = todayIso(); return piCfg().list.find(p => p.iters.some(i => i.from <= t && t <= i.to)) || piCfg().list[0]; }
+// gebuchte Zeit pro Task (alle Tage)
+function bookedMin(taskId) { let m = 0; for (const d of Object.values(S.days || {})) for (const i of d.items || []) if (i.taskId === taskId) m += i.min || 0; return m; }
+const spH = () => +piCfg().spHours || 9;
+function spInfo(t) {
+  const sp = parseFloat(t.sp) || 0, min = bookedMin(t.id), used = min / 60 / spH();
+  return { sp, min, used, pct: sp ? Math.round(used / sp * 100) : null };
+}
+const fmtSP = v => (Math.round(v * 10) / 10).toString().replace('.', ',');
+
+function piOptions(sel, cur, withNone) {
+  sel.innerHTML = (withNone ? '<option value="">– kein PI –</option>' : '') + piCfg().list.map(p => `<option ${p.name === cur ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+}
+function iterOptions(sel, piName, cur, emptyLabel) {
+  const pi = piOf(piName), nx = nextIter(pi);
+  sel.innerHTML = `<option value="">${emptyLabel}</option>` + (pi?.iters || []).map(i => `<option value="${i.n}" ${+cur === +i.n ? 'selected' : ''}>${esc(iterLabel(pi, i.n))}${iterState(i) === 'cur' ? ' · Current' : +i.n === nx ? ' · Next' : ''}</option>`).join('');
+}
+// Drawer
+function renderPIBox(t) {
+  if (document.activeElement !== $('#fPI')) piOptions($('#fPI'), t.pi || '', true);
+  if (document.activeElement !== $('#fIter')) iterOptions($('#fIter'), t.pi, t.iter, '–');
+  $('#fIter').disabled = !t.pi;
+  setVal($('#fSP'), t.sp ?? '');
+  const s = spInfo(t);
+  const cls = s.pct == null ? '' : s.pct > 100 ? 'over' : s.pct >= 80 ? 'warn' : 'ok';
+  $('#spCmp').innerHTML = s.sp || s.min
+    ? `<div class="spbar ${cls}"><i style="width:${Math.min(100, s.pct ?? 0)}%"></i></div>
+       <div class="sp-txt"><span>Gebucht <b>${fmtSP(s.used)} SP</b> <span class="muted">(${fmtH(s.min)})</span></span>
+       <span>${s.sp ? `von <b>${fmtSP(s.sp)} SP</b>` : '<span class="muted">keine SP geplant</span>'}</span>
+       ${s.pct != null ? `<b class="sp-pct ${cls}">${s.pct}%</b>` : ''}</div>`
+    : '<span class="muted small">Noch keine Zeit gebucht.</span>';
+}
+$('#fPI').onchange = e => { const v = e.target.value; const pi = piOf(v); const cur = pi && pi.iters.find(i => iterState(i) === 'cur'); upd(S.openId, { pi: v, iter: v ? (cur ? cur.n : null) : null }); };
+$('#fIter').onchange = e => upd(S.openId, { iter: e.target.value ? +e.target.value : null });
+const saveSP = debounce(v => upd(S.openId, { sp: v === '' ? null : parseFloat(v.replace(',', '.')) || 0 }), 400);
+$('#fSP').addEventListener('input', e => saveSP(e.target.value.trim()));
+
+// Filter Übersicht
+S.fPI = loadPref('fPI', ''); S.fIter = loadPref('fIter', '');
+function renderPIFilter() {
+  const f = $('#fltPI');
+  f.innerHTML = `<option value="">Alle PI</option>` + piCfg().list.map(p => `<option ${p.name === S.fPI ? 'selected' : ''}>${esc(p.name)}</option>`).join('') + `<option value="__none" ${S.fPI === '__none' ? 'selected' : ''}>ohne PI</option>`;
+  const showIter = S.fPI && S.fPI !== '__none';
+  $('#fltIter').classList.toggle('hidden', !showIter);
+  if (showIter) { iterOptions($('#fltIter'), S.fPI, S.fIter, 'Alle Iterationen'); $('#fltIter').querySelectorAll('option').forEach(o => { if (o.value) o.textContent = o.textContent.replace(/ \(.*?\)/, ''); }); }
+}
+$('#fltPI').onchange = e => { S.fPI = e.target.value; S.fIter = ''; savePref('fPI', S.fPI); savePref('fIter', ''); renderPIFilter(); renderList(); };
+$('#fltIter').onchange = e => { S.fIter = e.target.value; savePref('fIter', S.fIter); renderList(); };
+const piFilterOk = t => !S.fPI ? true : S.fPI === '__none' ? !t.pi : t.pi === S.fPI && (!S.fIter || +t.iter === +S.fIter);
+function piBadge(t) {
+  if (!t.pi && !t.sp) return '';
+  const pi = piOf(t.pi); const it = t.iter ? (pi?.iters.find(i => +i.n === +t.iter)) : null;
+  const s = spInfo(t); const cls = s.pct == null ? '' : s.pct > 100 ? 'over' : s.pct >= 80 ? 'warn' : 'ok';
+  return `<span class="pib ${it && iterState(it) === 'cur' ? 'cur' : ''}" title="${esc((t.pi || '') + (it ? ' · ' + iterLabel(pi, t.iter) : ''))}">${t.iter ? 'It' + t.iter : esc(t.pi || '')}${s.sp ? ` · <span class="${cls}">${fmtSP(s.used)}/${fmtSP(s.sp)} SP</span>` : ''}</span>`;
+}
+
+// Einstellungen-Modal
+function savePICfg(c) { S.piCfg = c; store.put('settings', 'pi', c); renderPIFilter(); renderList(); if (S.openId) renderDrawer(); }
+function renderPIModal() {
+  if ($('#piList').contains(document.activeElement)) return;
+  const c = piCfg(); setVal($('#spHours'), c.spHours);
+  $('#piList').innerHTML = c.list.map((p, pi) => `
+    <div class="rec pi-blk" data-pi="${pi}">
+      <div class="rec-row"><input class="rec-title" data-pf="name" value="${esc(p.name)}" placeholder="PI-Name, z.B. PI_27Q2W"><span class="grow"></span>
+        <button class="btn small" data-pa="addIt">+ Iteration</button><button class="icon-btn danger" data-pa="delPI" title="PI löschen">${svg.del}</button></div>
+      ${p.iters.map((it, ii) => `<div class="rec-row it-row" data-it="${ii}">
+        <input data-if="n" value="${it.n}" class="it-n" inputmode="numeric" title="Nr.">
+        <input data-if="label" value="${esc(it.label)}" placeholder="Iteration 1">
+        <label class="mini">von <input type="date" data-if="from" value="${it.from || ''}"></label>
+        <label class="mini">bis <input type="date" data-if="to" value="${it.to || ''}"></label>
+        ${iterState(it) === 'cur' ? '<span class="pill soft">Current</span>' : ''}
+        <button class="x" data-pa="delIt" title="Entfernen">${svg.x}</button></div>`).join('')}
+    </div>`).join('') || '<div class="muted">Noch kein PI. „+ PI“ klicken.</div>';
+}
+function readPIModal() {
+  return { spHours: parseFloat(($('#spHours').value || '9').replace(',', '.')) || 9, list: $$('#piList .pi-blk').map(b => {
+    const old = piCfg().list[+b.dataset.pi] || {};
+    return { id: old.id || uid(), name: b.querySelector('[data-pf=name]').value.trim(), iters: [...b.querySelectorAll('.it-row')].map(r => ({
+      n: +r.querySelector('[data-if=n]').value || 0, label: r.querySelector('[data-if=label]').value.trim(),
+      from: r.querySelector('[data-if=from]').value, to: r.querySelector('[data-if=to]').value })) };
+  }) };
+}
+$('#piModal').addEventListener('change', e => { if (e.target.closest('#piList') || e.target.id === 'spHours') savePICfg(readPIModal()); });
+$('#piList').addEventListener('focusout', () => setTimeout(() => { if (!$('#piList').contains(document.activeElement)) renderPIModal(); }, 60));
+$('#piList').addEventListener('click', e => {
+  const a = e.target.closest('[data-pa]'); if (!a) return;
+  const c = readPIModal(), pi = +a.closest('[data-pi]').dataset.pi;
+  if (a.dataset.pa === 'addIt') { const its = c.list[pi].iters; const last = its[its.length - 1]; const n = (last?.n || 0) + 1;
+    let from = '', to = ''; if (last?.to) { from = addDays(last.to, 3); to = addDays(from, 25); }
+    its.push({ n, label: 'Iteration ' + n, from, to }); }
+  if (a.dataset.pa === 'delIt') c.list[pi].iters.splice(+a.closest('[data-it]').dataset.it, 1);
+  if (a.dataset.pa === 'delPI') { if (!confirm(`PI "${c.list[pi].name}" löschen? Tasks behalten ihren PI-Namen.`)) return; c.list.splice(pi, 1); }
+  document.activeElement?.blur(); savePICfg(c); setTimeout(renderPIModal, 30);
+});
+$('#btnPIAdd').onclick = () => { const c = readPIModal(); c.list.push({ id: uid(), name: 'PI_neu', iters: [] }); savePICfg(c); setTimeout(() => { renderPIModal(); const ins = $$('#piList [data-pf=name]'); ins[ins.length - 1]?.select(); }, 30); };
+$('#btnPI').onclick = () => { $('#piModal').classList.remove('hidden'); $('#drawerBg').classList.remove('hidden'); renderPIModal(); };
+const closePI = () => { $('#piModal').classList.add('hidden'); if (!S.openId) $('#drawerBg').classList.add('hidden'); };
+$('#btnPIClose').onclick = closePI;
+
 /* ================= Suche / Shortcuts ================= */
 $('#search').addEventListener('input', debounce(e => {
   const was = !!S.q; S.q = e.target.value.trim();
@@ -1228,6 +1345,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('#pop').classList.contains('hidden')) return hidePop();
     if (!$('#evalModal').classList.contains('hidden')) { if (typing) document.activeElement.blur(); return closeEval(); }
+    if (!$('#piModal').classList.contains('hidden')) { if (typing) document.activeElement.blur(); return closePI(); }
     if (!$('#recModal').classList.contains('hidden')) { if (typing) document.activeElement.blur(); return closeRec(); }
     if (S.openId) { if (typing) document.activeElement.blur(); return closeTask(); }
     if (document.activeElement === $('#search')) { $('#search').value = ''; S.q = ''; renderSidebar(); renderList(); $('#search').blur(); }
@@ -1278,7 +1396,8 @@ $('#importFile').onchange = async e => {
   store.sub('todos', td => { S.todos = td; renderTodos(); });
   let recInit = false;
   S.tday = todayIso();
-  store.sub('timedays', ds => { S.days = Object.fromEntries(ds.map(d => [d.id, d])); renderTime(); if (!$('#evalModal').classList.contains('hidden')) renderEval(); });
+  store.sub('timedays', ds => { S.days = Object.fromEntries(ds.map(d => [d.id, d])); renderTime(); renderList(); if (S.openId) renderPIBox(task(S.openId) || {}); if (!$('#evalModal').classList.contains('hidden')) renderEval(); });
+  store.sub('settings', ss => { const p = ss.find(s => s.id === 'pi'); if (p) { const { id, ...c } = p; S.piCfg = c; } renderPIFilter(); renderList(); if (S.openId) renderDrawer(); if (!$('#piModal').classList.contains('hidden')) renderPIModal(); });
   store.sub('prepipmap', ms => { S.pmap = Object.fromEntries(ms.map(m => [m.id, m])); });
   setInterval(() => { const t = todayIso(); if (S.lastToday && S.lastToday !== t && S.tday === S.lastToday) { S.tday = t; renderTime(); } S.lastToday = t; }, 60000);
   store.sub('recurring', rs => { S.recs = rs; renderRecs(); if (!recInit) { recInit = true; setTimeout(runRecurring, 1500); } });
