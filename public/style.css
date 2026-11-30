@@ -691,3 +691,11 @@ input.req{border-color:#f3b78f!important}
 
 /* v43 */
 .col textarea#fDesc{min-height:140px;height:140px;resize:vertical}
+
+/* v44 */
+.pd-row{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px;align-items:start}
+.pd-row .row-gap{flex-wrap:nowrap}
+.pd-row #fDeadline{min-width:0;flex:1}
+.pd-row .prog-steps{grid-template-columns:repeat(11,minmax(0,1fr));gap:2px}
+.pd-row .prog-steps button{padding:0;min-width:0;font-size:10px}
+.pd-row{grid-template-columns:minmax(0,1fr) 170px}
