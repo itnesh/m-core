@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=45';
+import { CONFIG } from './config.js?v=46';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -143,7 +143,7 @@ const S = {
   editMsgId: null,
   editLinkId: null,
   linkFilter: null,
-  sFilter: new Set(STATUSES),
+  sFilter: new Set(STATUSES.filter(s => s !== 'Delivered' && s !== 'Dropped')),
   editTodoId: null,
   days: {}, pmap: {}, tday: null, evOpen: new Set(),
   recs: [],
@@ -1350,7 +1350,7 @@ $('#btnPIClose').onclick = closePI;
 /* ================= Suche / Shortcuts ================= */
 $('#search').addEventListener('input', debounce(e => {
   const was = !!S.q; S.q = e.target.value.trim();
-  if (S.q && !was) S.sFilter = new Set(STATUSES);
+  if (S.q && !was) S.sFilter = new Set(STATUSES.filter(s => s !== 'Delivered' && s !== 'Dropped'));
   renderSidebar(); renderList();
 }, 120));
 document.addEventListener('keydown', e => {
