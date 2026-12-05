@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=50">
+<link rel="stylesheet" href="style.css?v=51">
 </head>
 <body>
 
@@ -249,7 +249,6 @@
 
 <section id="evalModal" class="modal wide hidden">
   <header class="drawer-head"><h2 style="flex:1">Auswertung Zeit</h2>
-    <button id="btnCats" class="btn small">CATS</button>
     <button id="btnEvCsv" class="btn small">CSV</button>
     <button id="btnEvalClose" class="icon-btn" title="Schliessen (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </header>
@@ -258,10 +257,6 @@
     <label class="mini">Von <input type="date" id="evFrom"></label>
     <label class="mini">Bis <input type="date" id="evTo"></label>
     <span id="evSum" class="muted small"></span>
-  </div>
-  <div id="catsView" class="cats hidden">
-    <div class="cats-h"><label class="mini">Monat <input type="month" id="catsMonth"></label><span class="muted small">Pro Tag aufgerundet auf ganze Stunden · Klick auf Stunden = kopieren</span></div>
-    <div id="catsTbl"></div>
   </div>
   <div class="ev-body">
     <div class="ev-col"><h3>PIP › PrePIP › Task</h3><div id="evTree" class="ev-tree"></div></div>
@@ -299,6 +294,6 @@
 <div id="pop" class="pop hidden"></div>
 <div id="toast" class="toast hidden"></div>
 
-<script type="module" src="app.js?v=50"></script>
+<script type="module" src="app.js?v=51"></script>
 </body>
 </html>

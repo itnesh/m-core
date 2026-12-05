@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=50';
+import { CONFIG } from './config.js?v=51';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -1226,35 +1226,7 @@ $('#evPresets').onclick = e => { const b = e.target.closest('[data-p]'); if (b) 
 $('#btnEval').onclick = () => { $('#evalModal').classList.remove('hidden'); $('#drawerBg').classList.remove('hidden'); if (!$('#evFrom').value) evPreset('month'); else renderEval(); };
 const closeEval = () => { hideComPop(); $('#evalModal').classList.add('hidden'); if (!S.openId && $('#recModal').classList.contains('hidden')) $('#drawerBg').classList.add('hidden'); };
 $('#btnEvalClose').onclick = closeEval;
-/* CATS-Ansicht: PIPs einzeln + Summe PrePIPs (ohne PIP), pro Monat */
-function renderCats() {
-  const m = $('#catsMonth').value; if (!m) return;
-  const [y, mo] = m.split('-').map(Number), last = new Date(y, mo, 0).getDate();
-  const es = evalEntries(m + '-01', isoOf(new Date(y, mo, 0)));
-  const rows = new Map(), PRE = 'Summe alle PrePIPs (ohne PIP)';
-  es.forEach(e => { const k = e.pip || (e.pre ? PRE : ''); if (!k) return;
-    const r = rows.get(k) || rows.set(k, {}).get(k); r[e.date] = (r[e.date] || 0) + e.min; });
-  const q = min => Math.ceil(min / 60 - 1e-9), f = h => String(h);
-  const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-  const days = [...Array(last)].map((_, i) => { const d = new Date(y, mo - 1, i + 1); return { iso: isoOf(d), we: d.getDay() % 6 === 0, kw: isoWeek(isoOf(d))[1], lab: DOW[d.getDay()] + '<br>' + (i + 1) }; })
-    .filter(d => !d.we || [...rows.values()].some(r => r[d.iso]));
-  const keys = [...rows.keys()].filter(k => k !== PRE).sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
-  if (rows.has(PRE)) keys.push(PRE);
-  const cell = h => h ? `<button class="cats-v" data-v="${f(h)}">${f(h)}</button>` : '';
-  $('#catsTbl').innerHTML = keys.length ? `<table class="evt cats-t"><thead><tr class="kw"><th></th>${days.reduce((a, d, i) => { const l = a[a.length - 1]; if (l && l.kw === d.kw) l.n++; else a.push({ kw: d.kw, n: 1 }); return a; }, []).map(w => `<th colspan="${w.n}" class="wk">KW ${w.kw}</th>`).join('')}<th></th></tr><tr><th>PIP</th>${days.map((d, i) => `<th class="${d.we ? 'we' : ''}${i && days[i - 1].kw !== d.kw ? ' ws' : ''}">${d.lab}</th>`).join('')}<th>Total</th></tr></thead><tbody>
-    ${keys.map(k => { const r = rows.get(k); const hs = days.map(d => q(r[d.iso] || 0)); const tot = hs.reduce((a, b) => a + b, 0);
-      return `<tr><td>${esc(k)}</td>${hs.map((h, i) => `<td class="${days[i].we ? 'we' : ''}${i && days[i - 1].kw !== days[i].kw ? ' ws' : ''}">${cell(h)}</td>`).join('')}<td><b>${f(tot)}</b></td></tr>`; }).join('')}
-    </tbody></table>`
-    : '<div class="muted" style="padding:20px">Keine PIP/PrePIP-Zeiten in diesem Monat.</div>';
-}
-$('#btnCats').onclick = () => {
-  const on = $('#catsView').classList.toggle('hidden') === false;
-  $('#btnCats').classList.toggle('on', on);
-  $$('#evalModal .ev-ctrl, #evalModal .ev-body').forEach(x => x.classList.toggle('hidden', on));
-  if (on) { if (!$('#catsMonth').value) $('#catsMonth').value = todayIso().slice(0, 7); renderCats(); }
-};
-$('#catsMonth').addEventListener('change', renderCats);
-$('#catsTbl').addEventListener('click', e => { const b = e.target.closest('.cats-v'); if (!b) return; navigator.clipboard?.writeText(b.dataset.v); toast('Kopiert: ' + b.dataset.v); });
+
 $('#btnEvCsv').onclick = () => {
   const es = evalEntries($('#evFrom').value, $('#evTo').value);
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -1438,7 +1410,7 @@ $('#importFile').onchange = async e => {
   store.sub('todos', td => { S.todos = td; renderTodos(); });
   let recInit = false;
   S.tday = todayIso();
-  store.sub('timedays', ds => { S.days = Object.fromEntries(ds.map(d => [d.id, d])); renderTime(); renderList(); if (S.openId) renderPIBox(task(S.openId) || {}); if (!$('#evalModal').classList.contains('hidden')) { renderEval(); if (!$('#catsView').classList.contains('hidden')) renderCats(); } });
+  store.sub('timedays', ds => { S.days = Object.fromEntries(ds.map(d => [d.id, d])); renderTime(); renderList(); if (S.openId) renderPIBox(task(S.openId) || {}); if (!$('#evalModal').classList.contains('hidden')) renderEval(); });
   store.sub('settings', ss => { const p = ss.find(s => s.id === 'pi'); if (p) { const { id, ...c } = p; S.piCfg = c; } clearTimeout(S.plT); S.plT = setTimeout(runPlanned, 2000); renderPIFilter(); renderList(); if (S.openId) renderDrawer(); if (!$('#piModal').classList.contains('hidden')) renderPIModal(); });
   store.sub('prepipmap', ms => { S.pmap = Object.fromEntries(ms.map(m => [m.id, m])); });
   setInterval(() => { const t = todayIso(); if (S.lastToday && S.lastToday !== t && S.tday === S.lastToday) { S.tday = t; renderTime(); } S.lastToday = t; }, 60000);
