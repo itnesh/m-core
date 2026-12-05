@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=52">
 </head>
 <body>
 
@@ -24,7 +24,7 @@
 
 <!-- App -->
 <div id="app" class="app hidden">
-  <div id="tmBanner" class="tm-banner"></div>
+  <div id="tmBanner" class="tm-banner" title="Klicken zum Bearbeiten"></div>
   <header class="topbar">
     <div class="logo"><span class="m">M</span><span class="dot">·</span><span>CORE</span></div>
     <div class="search">
@@ -267,6 +267,14 @@
   </div>
 </section>
 
+<section id="tmModal" class="modal hidden">
+  <header class="drawer-head"><h2 style="flex:1">Ticketmaster</h2>
+    <button id="btnTMClose" class="icon-btn" title="Schliessen (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="pi-set muted small">Name pro Woche eintragen. "ich" = du (rot). Leer = undefiniert (orange). Speichert automatisch.</div>
+  <div id="tmList" class="tm-list"></div>
+</section>
+
 <section id="piModal" class="modal hidden">
   <header class="drawer-head"><h2 style="flex:1">PI-Planung</h2>
     <button id="btnPIAdd" class="btn small add">+ PI</button>
@@ -294,6 +302,6 @@
 <div id="pop" class="pop hidden"></div>
 <div id="toast" class="toast hidden"></div>
 
-<script type="module" src="app.js?v=51"></script>
+<script type="module" src="app.js?v=52"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=51';
+import { CONFIG } from './config.js?v=52';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -15,6 +15,7 @@ const ST_ICON = {
 const STATUS_COLOR = { 'Ideas': '#9c7fd6', 'Queued': '#7b52c9', 'Planned': '#3b9be0', 'In Motion': '#FF6600', 'Delivered': '#5fa832', 'Frozen': '#e0605a', 'Dropped': '#c0392b' };
 const STATUS_TINT = { 'Ideas': 7, 'Queued': 7, 'Planned': 8, 'In Motion': 0, 'Delivered': 8, 'Frozen': 7, 'Dropped': 8 };
 const STATUS_ORDER = { 'In Motion': 1, 'Queued': 2, 'Planned': 3, 'Frozen': 4, 'Ideas': 5, 'Delivered': 6, 'Dropped': 7 };
+const TM_DEFAULT = { '2026-12-07': 'Gui', '2026-12-14': 'ich', '2026-12-21': 'Sinthu' };
 const DEFAULT_FILTER = ['Queued', 'Planned', 'In Motion', 'Frozen'];
 const REL_INV = { next: 'prev', prev: 'next', ref: 'ref' };
 const REL_TXT = { next: 'Nachfolger', prev: 'Vorgänger', ref: 'Bezug' };
@@ -1411,7 +1412,7 @@ $('#importFile').onchange = async e => {
   let recInit = false;
   S.tday = todayIso();
   store.sub('timedays', ds => { S.days = Object.fromEntries(ds.map(d => [d.id, d])); renderTime(); renderList(); if (S.openId) renderPIBox(task(S.openId) || {}); if (!$('#evalModal').classList.contains('hidden')) renderEval(); });
-  store.sub('settings', ss => { const p = ss.find(s => s.id === 'pi'); if (p) { const { id, ...c } = p; S.piCfg = c; } clearTimeout(S.plT); S.plT = setTimeout(runPlanned, 2000); renderPIFilter(); renderList(); if (S.openId) renderDrawer(); if (!$('#piModal').classList.contains('hidden')) renderPIModal(); });
+  store.sub('settings', ss => { const p = ss.find(s => s.id === 'pi'); if (p) { const { id, ...c } = p; S.piCfg = c; } const tm = ss.find(s => s.id === 'tm'); if (tm) { S.tmCfg = { weeks: tm.weeks || {} }; renderTM(); if (!$('#tmModal')?.classList.contains('hidden') && !$('#tmModal').contains(document.activeElement)) renderTMModal(); } clearTimeout(S.plT); S.plT = setTimeout(runPlanned, 2000); renderPIFilter(); renderList(); if (S.openId) renderDrawer(); if (!$('#piModal').classList.contains('hidden')) renderPIModal(); });
   store.sub('prepipmap', ms => { S.pmap = Object.fromEntries(ms.map(m => [m.id, m])); });
   setInterval(() => { const t = todayIso(); if (S.lastToday && S.lastToday !== t && S.tday === S.lastToday) { S.tday = t; renderTime(); } S.lastToday = t; }, 60000);
   store.sub('recurring', rs => { S.recs = rs; renderRecs(); if (!recInit) { recInit = true; setTimeout(runRecurring, 1500); } });
@@ -1468,12 +1469,27 @@ $('#relSug').addEventListener('mousedown', e => { const b = e.target.closest('bu
 $('#relQ').addEventListener('blur', () => setTimeout(() => $('#relSug').classList.add('hidden'), 150));
 
 
-/* ===== v50: Ticketmaster-Banner (Woche ab Montag) ===== */
-const TICKETMASTER = { '2026-12-07': 'Gui', '2026-12-14': 'ME', '2026-12-21': 'Sinthu' };
+/* ===== v52: Ticketmaster-Banner, editierbar (settings/tm) ===== */
+function tmWeeks() { return S.tmCfg?.weeks || TM_DEFAULT || {}; }
+function isMe(n) { return /^(ich|me|matthias)$/i.test((n || '').trim()); }
+function mondayOf(d = new Date()) { d = new Date(d); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
 function renderTM() {
-  const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  const mon = isoOf(d), who = TICKETMASTER[mon], [, kw] = isoWeek(mon), el = $('#tmBanner');
-  el.className = 'tm-banner ' + (!who ? 'tm-undef' : who === 'ME' ? 'tm-me' : 'tm-other');
-  el.textContent = `KW ${kw} · ` + (!who ? 'Ticketmaster undefiniert' : who === 'ME' ? 'Du bist Ticketmaster diese Woche' : `Ticketmaster: ${who}`);
+  const mon = isoOf(mondayOf()), who = (tmWeeks()[mon] || '').trim(), [, kw] = isoWeek(mon), el = $('#tmBanner');
+  el.className = 'tm-banner ' + (!who ? 'tm-undef' : isMe(who) ? 'tm-me' : 'tm-other');
+  el.textContent = `KW ${kw} · ` + (!who ? 'Ticketmaster undefiniert' : isMe(who) ? 'Du bist Ticketmaster diese Woche' : `Ticketmaster: ${who}`);
 }
+function renderTMModal() {
+  const w = tmWeeks(), m0 = mondayOf();
+  $('#tmList').innerHTML = [...Array(16)].map((_, i) => { const d = new Date(m0); d.setDate(d.getDate() + i * 7); const iso = isoOf(d), [, kw] = isoWeek(iso), n = w[iso] || '';
+    return `<div class="tm-row ${!n.trim() ? 'tm-undef' : isMe(n) ? 'tm-me' : 'tm-other'}"><span class="tm-kw">KW ${kw}${i === 0 ? ' · aktuell' : ''}</span><span class="muted">ab ${fmtDate(iso)}</span><input data-w="${iso}" value="${esc(n)}" placeholder="undefiniert"></div>`; }).join('');
+}
+$('#tmList').addEventListener('input', e => { const inp = e.target.closest('input'); if (!inp) return;
+  const v = inp.value, row = inp.closest('.tm-row'); row.className = 'tm-row ' + (!v.trim() ? 'tm-undef' : isMe(v) ? 'tm-me' : 'tm-other');
+  clearTimeout(S.tmT); S.tmT = setTimeout(() => { const weeks = { ...tmWeeks() }; $$('#tmList input').forEach(x => { if (x.value.trim()) weeks[x.dataset.w] = x.value.trim(); else delete weeks[x.dataset.w]; });
+    S.tmCfg = { weeks }; store.put('settings', 'tm', S.tmCfg); renderTM(); }, 500); });
+$('#tmBanner').onclick = () => { $('#tmModal').classList.remove('hidden'); $('#drawerBg').classList.remove('hidden'); renderTMModal(); };
+function closeTM() { $('#tmModal').classList.add('hidden'); if (!S.openId) $('#drawerBg').classList.add('hidden'); }
+$('#btnTMClose').onclick = closeTM;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#tmModal').classList.contains('hidden')) { e.stopImmediatePropagation(); document.activeElement?.blur(); closeTM(); } }, true);
+$('#drawerBg').addEventListener('click', e => { if (!$('#tmModal').classList.contains('hidden')) { e.stopImmediatePropagation(); closeTM(); } }, true);
 renderTM(); setInterval(renderTM, 15 * 60 * 1000);
