@@ -1,4 +1,4 @@
-import { CONFIG } from './config.js?v=49';
+import { CONFIG } from './config.js?v=50';
 
 /* ================= Konstanten ================= */
 const STATUSES = ['Ideas', 'Queued', 'Planned', 'In Motion', 'Frozen', 'Delivered', 'Dropped'];
@@ -1494,3 +1494,14 @@ $('#relQ').addEventListener('keydown', e => {
 });
 $('#relSug').addEventListener('mousedown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); relPick(b.dataset.id); } });
 $('#relQ').addEventListener('blur', () => setTimeout(() => $('#relSug').classList.add('hidden'), 150));
+
+
+/* ===== v50: Ticketmaster-Banner (Woche ab Montag) ===== */
+const TICKETMASTER = { '2026-12-07': 'Gui', '2026-12-14': 'ME', '2026-12-21': 'Sinthu' };
+function renderTM() {
+  const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const mon = isoOf(d), who = TICKETMASTER[mon], [, kw] = isoWeek(mon), el = $('#tmBanner');
+  el.className = 'tm-banner ' + (!who ? 'tm-undef' : who === 'ME' ? 'tm-me' : 'tm-other');
+  el.textContent = `KW ${kw} · ` + (!who ? 'Ticketmaster undefiniert' : who === 'ME' ? 'Du bist Ticketmaster diese Woche' : `Ticketmaster: ${who}`);
+}
+renderTM(); setInterval(renderTM, 15 * 60 * 1000);

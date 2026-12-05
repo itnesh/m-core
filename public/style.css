@@ -730,3 +730,9 @@ input.req{border-color:#f3b78f!important}
 #catsTbl .cats-t tr.kw th{padding:5px 3px}
 #catsTbl .cats-t .ws{border-left:2px solid var(--line)}
 #catsTbl .cats-t td:not(:first-child):not(:last-child){text-align:center}
+
+/* v50 Ticketmaster */
+.tm-banner{flex:none;text-align:center;font-weight:700;font-size:13px;padding:6px 12px;color:#fff;letter-spacing:.2px}
+.tm-other{background:#2e9e5b}
+.tm-me{background:#d93636}
+.tm-undef{background:#f28c28}
