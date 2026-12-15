@@ -1,6 +1,6 @@
 // M-CORE Konfiguration
 // 1) Firebase Console > Project settings > General > "Your apps" > Web app > firebaseConfig hier einfügen.
-// 2) allowedEmail = einziges Google-Konto, das Zugriff hat (muss mit firestore.rules übereinstimmen).
+// 2) allowedEmail = einziges Google-Konto, das Zugriff hat (muss mit den Firestore-Regeln in der Firebase Console übereinstimmen).
 // Solange apiKey leer ist, läuft M-CORE im LOCAL-Modus (Daten nur in diesem Browser).
 
 export const CONFIG = {

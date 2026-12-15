@@ -12,7 +12,7 @@ Solange `config.js` leer ist, läuft die App im LOCAL-Modus (Daten nur in diesem
 3. **Build > Firestore Database > Create database** > Location `eur3 (europe-west)` > **Production mode**
 4. **Project settings > General > Your apps > Web (</>)** > App registrieren > `firebaseConfig` kopieren
 5. Werte in `public/config.js` einfügen, `allowedEmail` = dein Google-Konto
-6. `firestore.rules`: `DEINE.EMAIL@gmail.com` ersetzen. `.firebaserc`: Projekt-ID eintragen
+6. Inhalt von `firestore.rules.vorlage` in der Firebase Console unter **Firestore Database > Rules** einfügen, dort `DEINE.EMAIL@gmail.com` ersetzen und **Publish**. Die E-Mail nicht ins Repo schreiben. `.firebaserc`: Projekt-ID eintragen
 7. Deploy:
    ```
    npm i -g firebase-tools
@@ -20,7 +20,9 @@ Solange `config.js` leer ist, läuft die App im LOCAL-Modus (Daten nur in diesem
    firebase deploy
    ```
    URL: `https://<projekt-id>.web.app`
-8. Bei anderem Hosting (Netlify / GitHub Pages): Domain unter **Authentication > Settings > Authorized domains** ergänzen. Rules dann einmalig mit `firebase deploy --only firestore:rules` deployen.
+8. Bei anderem Hosting (Netlify / GitHub Pages): Domain unter **Authentication > Settings > Authorized domains** ergänzen.
+
+`firebase deploy` veröffentlicht nur das Hosting. Die Firestore-Regeln werden ausschliesslich in der Firebase Console gepflegt.
 
 ## Shortcuts
 | Taste | Aktion |
